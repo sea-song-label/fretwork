@@ -431,8 +431,8 @@
       </div>
       <div class="field"><label>音色</label>
         <select id="voiceSel">
+          <option value="rhodes" selected>ローズ</option>
           <option value="guitar">クリーンのエレキギター</option>
-          <option value="rhodes">ローズ</option>
         </select>
       </div>
       <button id="chordPlayBtn" class="primary" style="align-self:flex-end;">▶ 鳴らす</button>
@@ -646,8 +646,16 @@ let schedulerTimer = null;
 const LOOKAHEAD = 25;
 const SCHEDULE_AHEAD = 0.1;
 
+// iPhoneの消音スイッチが入っていても鳴らす（2026-10-18 Rさん「音出す機能は全部そうして欲しい」）。
+// Safari 16.4以降の navigator.audioSession。音を作る前に設定する。マイクを使うあいだだけ録音と両立する種類に切り替える
+function setAudioSession(type) {
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {}
+}
 function ensureAudio() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!audioCtx) {
+    setAudioSession(micEnabled ? 'play-and-record' : 'playback');
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
 }
 
 function clickSound(time, accent) {
@@ -871,6 +879,7 @@ async function toggleMic() {
     document.getElementById('micStatus').textContent = '';
     if (micStream) micStream.getTracks().forEach(t => t.stop());
     micStream = null;
+    setAudioSession('playback');
     return;
   }
   if (!window.isSecureContext) {
@@ -879,6 +888,7 @@ async function toggleMic() {
     return;
   }
   try {
+    setAudioSession('play-and-record');
     ensureAudio();
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
@@ -1529,9 +1539,9 @@ function playVoicing() {
 document.getElementById('chordPlayBtn').addEventListener('click', playVoicing);
 (() => {
   const sel = document.getElementById('voiceSel');
-  try { const v = localStorage.getItem('fretwork.voice'); if (v === 'guitar' || v === 'rhodes') sel.value = v; } catch (e) {}
+  try { const v = localStorage.getItem('fretwork.voice.v2'); if (v === 'guitar' || v === 'rhodes') sel.value = v; } catch (e) {}
   sel.addEventListener('change', () => {
-    try { localStorage.setItem('fretwork.voice', sel.value); } catch (e) {}
+    try { localStorage.setItem('fretwork.voice.v2', sel.value); } catch (e) {}
     playVoicing();
   });
 })();
