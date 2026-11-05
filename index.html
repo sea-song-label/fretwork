@@ -1421,6 +1421,7 @@ document.getElementById('fretboard').addEventListener('click', e => {
   fbState[i] = (fbState[i] === f) ? null : f;
   renderFretboard();
   renderChord();
+  if (fbState[i] !== null) playOneNote(STRING_OPEN_MIDI[i + 1] + capo + f); // 押さえた瞬間にその1音を鳴らす（外したときは鳴らさない）
 });
 
 document.getElementById('chordClearBtn').addEventListener('click', () => {
@@ -1520,6 +1521,15 @@ function strikeRhodes(time, midi, level) {
   out.connect(tremAmp).connect(lp).connect(getVoiceBus());
   const end = time + len + 0.05;
   [car, mod, bell, bmod, trem].forEach(o => { o.start(time); o.stop(end); });
+}
+
+// 指板を触ったときの1音。音色は「▶ 鳴らす」と同じ選択に従う
+function playOneNote(midi) {
+  ensureAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const t0 = audioCtx.currentTime + 0.01;
+  if (document.getElementById('voiceSel').value === 'rhodes') strikeRhodes(t0, midi, 0.5);
+  else pluckGuitar(t0, midi, 0.5);
 }
 
 function playVoicing() {
